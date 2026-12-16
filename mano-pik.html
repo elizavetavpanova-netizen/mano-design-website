@@ -541,6 +541,41 @@ button.ph { display: block; width: 100%; padding: 0; border: 0; }
 
 </style>
 <script>document.documentElement.classList.add('js')</script>
+<script>
+(() => {
+  const imageDirectory = new URL('assets/', document.baseURI);
+  const retryParameter = 'mano_image_retry';
+  const visit = `${Date.now().toString(36)}-`;
+  const delays = [700, 1800];
+
+  document.addEventListener('error', (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || image.srcset) return;
+
+    const source = image.getAttribute('src');
+    if (!source) return;
+
+    let url;
+    try {
+      url = new URL(source, image.baseURI);
+    } catch {
+      return;
+    }
+    if (url.origin !== imageDirectory.origin || !url.pathname.startsWith(imageDirectory.pathname)) return;
+
+    const previous = url.searchParams.get(retryParameter) || '';
+    const attempt = previous.startsWith(visit) ? Number(previous.slice(visit.length)) : 0;
+    const delay = delays[attempt];
+    if (delay === undefined) return;
+
+    window.setTimeout(() => {
+      if (!image.isConnected || image.getAttribute('src') !== source || image.srcset || image.naturalWidth) return;
+      url.searchParams.set(retryParameter, `${visit}${attempt + 1}`);
+      image.src = url.href;
+    }, delay);
+  }, true);
+})();
+</script>
 </head>
 <body>
 
